@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   consolidateGroups,
+  disableRedundantWeixinGroups,
   groupBehaviorFingerprint,
   groupFingerprint,
   groupScopeFingerprint,
@@ -199,4 +200,30 @@ test('精准去重保留上游应用禁用状态', () => {
   const sub = parsed(appWithGroup({ key: 1, name: '广告', rules: [{ matches: ['A'] }] }, false));
   const result = buildPrecise({ a: sub }, [{ key: 'a', score: 90 }]);
   assert.equal(result.apps[0].groups[0].enable, false);
+});
+
+test('微信冗余组默认关闭且幂等，不影响其他应用与规则数据', () => {
+  const redundant = '功能类-开启青少年模式后的每日验证';
+  const makeApps = () => [
+    {
+      id: 'com.tencent.mm',
+      name: '微信',
+      groups: [
+        { key: 1, name: redundant, enable: true, rules: [{ key: 0, matches: ['A'] }] },
+        { key: 2, name: '功能类-朋友圈广告', enable: true, rules: [{ key: 0, matches: ['B'] }] },
+      ],
+    },
+    {
+      id: 'com.example.other',
+      name: '其他',
+      groups: [{ key: 1, name: redundant, enable: true, rules: [{ key: 0, matches: ['C'] }] }],
+    },
+  ];
+  const apps = makeApps();
+  assert.equal(disableRedundantWeixinGroups(apps), 1);
+  assert.equal(apps[0].groups[0].enable, false); // 冗余组被关闭
+  assert.equal(apps[0].groups[1].enable, true);  // 正常微信组不受影响
+  assert.equal(apps[1].groups[0].enable, true);  // 其他应用的同名组不受影响
+  assert.equal(apps[0].groups[0].rules.length, 1); // 规则数据保留
+  assert.equal(disableRedundantWeixinGroups(apps), 0); // 幂等：再次调用无变化
 });

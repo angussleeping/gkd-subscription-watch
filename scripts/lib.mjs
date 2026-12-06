@@ -388,6 +388,28 @@ export function ruleCount(raw) {
   return 1;
 }
 
+// 微信规则去重：部分规则组被同应用内其他组 100% 覆盖（选择器和快照均被包含），
+// 同时启用只会造成重复匹配。按组名精确识别并默认关闭，规则数据保留、可手动开启。
+export const WEIXIN_REDUNDANT_GROUPS = new Set([
+  '功能类-开启青少年模式后的每日验证',      // 被「功能类-青少年模式自动点击验证密码」100% 覆盖
+  '功能类-付款后自动延点完成/返回商家',      // 被「功能类-付款后自动点击完成/返回商家」100% 覆盖
+]);
+
+// 关闭微信应用内确认冗余的规则组，返回本次关闭的组数（幂等）
+export function disableRedundantWeixinGroups(apps) {
+  let changed = 0;
+  for (const app of apps) {
+    if (app.id !== 'com.tencent.mm') continue;
+    for (const group of app.groups || []) {
+      if (WEIXIN_REDUNDANT_GROUPS.has((group.name || '').trim()) && group.enable !== false) {
+        group.enable = false;
+        changed++;
+      }
+    }
+  }
+  return changed;
+}
+
 // 统计订阅
 export function stats(sub) {
   let enabledGroups = 0;

@@ -44,6 +44,26 @@ function applyWeixinAdEnable(apps) {
   return changed;
 }
 
+// 微信规则去重：部分规则组被同应用内其他组 100% 覆盖（选择器和快照均被包含），
+// 同时启用只会造成重复匹配。按组名精确识别并默认关闭，规则数据保留、可手动开启。
+const WEIXIN_REDUNDANT_GROUPS = new Set([
+  '功能类-开启青少年模式后的每日验证',      // 被「功能类-青少年模式自动点击验证密码」100% 覆盖
+  '功能类-付款后自动延点完成/返回商家',      // 被「功能类-付款后自动点击完成/返回商家」100% 覆盖
+]);
+function disableRedundantWeixinGroups(apps) {
+  let changed = 0;
+  for (const app of apps) {
+    if (app.id !== 'com.tencent.mm') continue;
+    for (const group of app.groups) {
+      if (WEIXIN_REDUNDANT_GROUPS.has((group.name || '').trim()) && group.enable !== false) {
+        group.enable = false;
+        changed++;
+      }
+    }
+  }
+  return changed;
+}
+
 async function main() {
   console.log(`[${nowISO()}] 开始全站订阅检测...`);
 
@@ -194,6 +214,7 @@ async function main() {
   // 8.5 精准去重（快照 ID + 语义名），按动态评分与小米优先策略选保留源
   const preciseResult = buildPrecise(subs, sources);
   const preciseWeixinEnabled = applyWeixinAdEnable(preciseResult.apps);
+  const preciseWeixinDedup = disableRedundantWeixinGroups(preciseResult.apps);
   const preciseSub = {
     id: OUTPUT_SUBSCRIPTION.id + 2,
     name: 'GKD 全站动态精准去重',
@@ -362,6 +383,7 @@ async function main() {
   console.log(`新增独有规则: ${newUnique.length}`);
   console.log(`精准去重: 合并 ${preciseResult.dedupCount} 条重复, 同名二次合并 ${preciseResult.consolidatedCount} 组, 产出 ${preciseGroups} 组`);
   console.log(`微信广告适配: 精准版启用 ${preciseWeixinEnabled} 组, 精选版 ${uniqueWeixinEnabled} 组, 全量版 ${mergedWeixinEnabled} 组`);
+  console.log(`微信冗余去重: 精准版默认关闭 ${preciseWeixinDedup} 组（100% 被覆盖，数据保留可手动开启）`);
   console.log(`产物: ${PATHS.preciseRules}, ${PATHS.uniqueRules}, ${PATHS.merged}, ${PATHS.report}`);
 }
 

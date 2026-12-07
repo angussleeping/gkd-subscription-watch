@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T12:20:11.465Z",
+  "generatedAt": "2026-12-07T09:31:02.679Z",
   "fingerprintVersion": 2,
   "sources": {
     "ganlin": {
@@ -8924,7 +8924,7 @@
       ]
     },
     "gh_dear_ded_gkd_subscription": {
-      "version": 42,
+      "version": 44,
       "groups": [
         "ai.ling.luka.app|7263970edf42556a",
         "ai.qwenlm.chat.android|6974909cc69fe761",
@@ -11877,7 +11877,7 @@
         "com.ss.android.lark|47f97f8e62e25689",
         "com.ss.android.lark|b17976d75eae1a4b",
         "com.ss.android.lark|d678e9996082801f",
-        "com.ss.android.ugc.aweme|86407dd5f420622e",
+        "com.ss.android.ugc.aweme|0f3e569373efdbf5",
         "com.ss.android.ugc.aweme|85beb08c7b28d151",
         "com.ss.android.ugc.aweme|cbab85fc175e897b",
         "com.ss.android.ugc.aweme|0bcdf515e095935b",
@@ -13025,10 +13025,10 @@
         "com.zhengnengliang.precepts|9d43a5904c1bad37",
         "com.zhengnengliang.precepts|4100a4df4d7a41e9",
         "com.zhengnengliang.precepts|6df2f4bfa4480333",
-        "com.zhihu.android|198e36033f5f7909",
+        "com.zhihu.android|181f1d09ed3881ac",
         "com.zhihu.android|8a1f287c89c4fe73",
         "com.zhihu.android|6a5807c7d8e74c66",
-        "com.zhihu.android|37fd4da7364bd4dd",
+        "com.zhihu.android|c7aa14833893a329",
         "com.zhihu.android|47750ec5aaeb7384",
         "com.zhihu.android|27801b5b1c593147",
         "com.zhihu.android|652a1135dc0d2a15",

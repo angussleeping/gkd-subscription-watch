@@ -410,6 +410,75 @@ export function disableRedundantWeixinGroups(apps) {
   return changed;
 }
 
+// 什么值得买（com.smzdm.client.android）补充规则。
+// 依据：
+//  1) 开屏广告 Activity = com.smzdm.client.android.app.WelComeActivity，跳过按钮 id = tv_skip
+//     （来源：GuoXiCheng/SKIP 的 skip_config_v3.json 与 bluesky139/LTweaksSystem 的
+//      SMZDMSkipSplash.java，两处独立印证；GKD 各热门订阅均遗漏该 Activity）
+//  2) 首页贴图广告无社区现成规则，给出候选选择器并默认关闭，避免误触，可在 GKD 内按需开启。
+const SMZDM_APP_ID = 'com.smzdm.client.android';
+
+export const SMZDM_EXTRA_GROUPS = [
+  {
+    key: 9001,
+    name: '开屏广告-跳过',
+    desc: '点击开屏广告右上角「跳过」，针对 WelComeActivity；来源 SKIP / LTweaksSystem 实证',
+    fastQuery: true,
+    matchTime: 10000,
+    actionMaximum: 1,
+    resetMatch: 'app',
+    activityIds: 'com.smzdm.client.android.app.WelComeActivity',
+    rules: [
+      '[vid="tv_skip"]',
+      '[id="com.smzdm.client.android:id/tv_skip"]',
+      '@[text^="跳过"] - [text="广告"]',
+    ],
+    enable: true,
+  },
+  {
+    key: 9002,
+    name: '局部广告-首页贴图广告关闭',
+    desc: '首页信息流贴图广告关闭按钮候选规则；社区暂无实证快照，默认关闭，按需开启并观察触发记录',
+    fastQuery: true,
+    matchTime: 10000,
+    actionMaximum: 1,
+    resetMatch: 'app',
+    activityIds: 'com.smzdm.client.android.app.HomeActivity',
+    rules: [
+      '@[vid="iv_close" || vid="ib_close" || vid="btn_close"][visibleToUser=true]',
+      '@[text="关闭广告" || text="不感兴趣" || text="关闭"][visibleToUser=true]',
+    ],
+    enable: false,
+  },
+];
+
+// 向订阅产物注入什么值得买补充规则（幂等：同名规则已存在则只补启用状态）
+export function injectSmzdmRules(apps) {
+  let added = 0;
+  let app = apps.find(a => a.id === SMZDM_APP_ID);
+  if (!app) {
+    app = { id: SMZDM_APP_ID, name: '什么值得买', enable: true, groups: [] };
+    apps.push(app);
+  }
+  app.groups = app.groups || [];
+  const existingKeys = new Set(app.groups.map(g => g.key));
+  for (const template of SMZDM_EXTRA_GROUPS) {
+    let group = app.groups.find(g => g.name === template.name);
+    if (!group) {
+      // 避免 key 与现有组冲突
+      let key = template.key;
+      while (existingKeys.has(key)) key += 1000;
+      group = { ...template, key };
+      existingKeys.add(key);
+      app.groups.push(group);
+      added++;
+    } else if (template.enable && group.enable === false) {
+      group.enable = true;
+    }
+  }
+  return added;
+}
+
 // 统计订阅
 export function stats(sub) {
   let enabledGroups = 0;

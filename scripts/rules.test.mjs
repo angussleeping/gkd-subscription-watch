@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   consolidateGroups,
   disableRedundantWeixinGroups,
+  injectSmzdmRules,
   groupBehaviorFingerprint,
   groupFingerprint,
   groupScopeFingerprint,
@@ -200,6 +201,29 @@ test('精准去重保留上游应用禁用状态', () => {
   const sub = parsed(appWithGroup({ key: 1, name: '广告', rules: [{ matches: ['A'] }] }, false));
   const result = buildPrecise({ a: sub }, [{ key: 'a', score: 90 }]);
   assert.equal(result.apps[0].groups[0].enable, false);
+});
+
+test('什么值得买补充规则注入：开屏跳过启用、贴图广告默认关闭且幂等', () => {
+  const apps = [{ id: 'com.smzdm.client.android', name: '什么值得买', enable: true, groups: [] }];
+  assert.equal(injectSmzdmRules(apps), 2);
+  const splash = apps[0].groups.find(g => g.name.includes('开屏广告-跳过'));
+  const sticker = apps[0].groups.find(g => g.name.includes('首页贴图广告'));
+  assert.ok(splash, '开屏规则应注入');
+  assert.equal(splash.enable, true, '开屏规则应默认启用');
+  assert.equal(splash.activityIds, 'com.smzdm.client.android.app.WelComeActivity');
+  assert.ok(JSON.stringify(splash.rules).includes('tv_skip'), '应包含 tv_skip 选择器');
+  assert.ok(sticker, '贴图广告规则应注入');
+  assert.equal(sticker.enable, false, '贴图广告规则默认关闭以防误触');
+  assert.equal(injectSmzdmRules(apps), 0, '重复注入应幂等');
+  assert.equal(apps[0].groups.length, 2, '不应重复添加');
+});
+
+test('什么值得买缺失时自动创建应用条目', () => {
+  const apps = [];
+  injectSmzdmRules(apps);
+  assert.equal(apps.length, 1);
+  assert.equal(apps[0].id, 'com.smzdm.client.android');
+  assert.equal(apps[0].groups.length, 2);
 });
 
 test('微信冗余组默认关闭且幂等，不影响其他应用与规则数据', () => {

@@ -9,6 +9,7 @@ import {
   groupScopeFingerprint,
   normalizeOutputGroups,
   parseSubscription,
+  removeUnwantedGroups,
   ruleContentFingerprint,
 } from './lib.mjs';
 import { buildPrecise } from './precise.mjs';
@@ -250,4 +251,59 @@ test('微信冗余组默认关闭且幂等，不影响其他应用与规则数�
   assert.equal(apps[1].groups[0].enable, true);  // 其他应用的同名组不受影响
   assert.equal(apps[0].groups[0].rules.length, 1); // 规则数据保留
   assert.equal(disableRedundantWeixinGroups(apps), 0); // 幂等：再次调用无变化
+});
+
+test('用户指定移除的应用商店跳升级/通话免提/京东下单跳首页规则组被整组删除且幂等', () => {
+  const apps = [
+    {
+      id: 'com.xiaomi.market', name: '小米应用商店', enable: true, groups: [
+        { key: 1, name: '功能类-启动后自动打开更新页面', enable: true, rules: [{ key: 0, matches: ['A'] }] },
+        { key: 2, name: '功能类-首次打开直接进入应用升级页面', enable: true, rules: [{ key: 0, matches: ['B'] }] },
+        { key: 3, name: '功能类-忽略升级', enable: true, rules: [{ key: 0, matches: ['C'] }] }, // 保留
+      ],
+    },
+    {
+      id: 'com.android.incallui', name: '电话', enable: true, groups: [
+        { key: 4, name: '功能类-通话时自动开[免提]', enable: true, rules: [{ key: 0, matches: ['D'] }] },
+        { key: 5, name: '功能类-接通话时自动[录音]', enable: true, rules: [{ key: 0, matches: ['E'] }] }, // 保留
+      ],
+    },
+    {
+      id: 'com.tencent.mm', name: '微信', enable: true, groups: [
+        { key: 6, name: '功能类-语音通话时自动开[扬声器]', enable: true, rules: [{ key: 0, matches: ['F'] }] },
+        { key: 7, name: '功能类-朋友圈广告', enable: true, rules: [{ key: 0, matches: ['G'] }] }, // 保留
+      ],
+    },
+    {
+      id: 'com.jingdong.app.mall', name: '京东', enable: true, groups: [
+        { key: 8, name: '功能类-支付订单后点击[完成/回首页]', enable: true, rules: [{ key: 0, matches: ['H'] }] },
+        { key: 9, name: '功能类-支付订单后跳过开通[刷脸支付]', enable: true, rules: [{ key: 0, matches: ['I'] }] }, // 保留
+      ],
+    },
+    {
+      id: 'com.example.other', name: '其他应用', enable: true, groups: [
+        { key: 10, name: '功能类-启动后自动打开更新页面', enable: true, rules: [{ key: 0, matches: ['J'] }] }, // 其他应用同名组不受影响
+      ],
+    },
+  ];
+
+  assert.equal(removeUnwantedGroups(apps), 5);
+  assert.deepEqual(apps[0].groups.map(g => g.name), ['功能类-忽略升级']);
+  assert.deepEqual(apps[1].groups.map(g => g.name), ['功能类-接通话时自动[录音]']);
+  assert.deepEqual(apps[2].groups.map(g => g.name), ['功能类-朋友圈广告']);
+  assert.deepEqual(apps[3].groups.map(g => g.name), ['功能类-支付订单后跳过开通[刷脸支付]']);
+  assert.equal(apps[4].groups.length, 1);
+  assert.equal(removeUnwantedGroups(apps), 0); // 幂等
+});
+
+test('用户指定移除规则组兼容全角括号与末尾版本后缀', () => {
+  const apps = [{
+    id: 'com.android.incallui', name: '电话', enable: true, groups: [
+      { key: 1, name: '功能类-通话时自动开［免提］', enable: true, rules: [{ key: 0, matches: ['A'] }] },
+      { key: 2, name: '功能类-语音通话时自动开（扬声器） (2)', enable: true, rules: [{ key: 0, matches: ['B'] }] },
+    ],
+  }];
+  // 全角方括号在 incallui 目标内应被归一化匹配；全角圆括号同理但属于微信目标，此处电话应用不误删
+  assert.equal(removeUnwantedGroups(apps), 1);
+  assert.equal(apps[0].groups.length, 1);
 });

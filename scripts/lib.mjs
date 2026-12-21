@@ -410,6 +410,53 @@ export function disableRedundantWeixinGroups(apps) {
   return changed;
 }
 
+// 用户明确要求移除的规则组：这类"功能类"规则会主动改变用户操作路径（启动跳升级页、
+// 通话自动免提、下单后跳首页），属于误触/隐私风险，而非广告过滤，因此整组删除而非仅关闭。
+// 按 appId + 组名精确匹配；匹配前去末尾 (2)/(3) 后缀并统一全角括号，兼容同名二次合并与上游写法差异。
+export const REMOVED_GROUPS_BY_APP = {
+  'com.xiaomi.market': [
+    '功能类-启动后自动打开更新页面',
+    '功能类-首次打开直接进入应用升级页面',
+  ],
+  'com.android.incallui': [
+    '功能类-通话时自动开[免提]',
+  ],
+  'com.tencent.mm': [
+    '功能类-语音通话时自动开[扬声器]',
+  ],
+  'com.jingdong.app.mall': [
+    '功能类-支付订单后点击[完成/回首页]',
+  ],
+};
+
+function canonicalGroupName(name) {
+  return String(name || '')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .replace(/［/g, '[')
+    .replace(/］/g, ']')
+    .trim();
+}
+
+// 从各应用移除用户指定的规则组，返回本次删除的组数（幂等：删除后再次调用为 0）
+export function removeUnwantedGroups(apps) {
+  let removed = 0;
+  for (const app of apps) {
+    const wanted = REMOVED_GROUPS_BY_APP[app.id];
+    if (!wanted || !Array.isArray(app.groups)) continue;
+    const wantedSet = new Set(wanted.map(canonicalGroupName));
+    app.groups = app.groups.filter(group => {
+      const name = canonicalGroupName(stripGroupNameSuffix(group.name));
+      if (wantedSet.has(name)) {
+        removed++;
+        return false;
+      }
+      return true;
+    });
+  }
+  return removed;
+}
+
 // 什么值得买（com.smzdm.client.android）补充规则。
 // 依据：
 //  1) 开屏广告 Activity = com.smzdm.client.android.app.WelComeActivity，跳过按钮 id = tv_skip

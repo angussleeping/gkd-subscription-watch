@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OUTPUT_SUBSCRIPTION, OUTPUT_VERSION, RELEASE_VERSION, REPO, PATHS, subscriptionVersion } from './config.mjs';
-import { FINGERPRINT_VERSION, consolidateGroups, disableRedundantWeixinGroups, fetchWithFallback, injectSmzdmRules, normalizeOutputGroups, parseSubscription, stats } from './lib.mjs';
+import { FINGERPRINT_VERSION, consolidateGroups, disableRedundantWeixinGroups, fetchWithFallback, injectSmzdmRules, normalizeOutputGroups, parseSubscription, removeUnwantedGroups, stats } from './lib.mjs';
 import { discoverSources } from './discover.mjs';
 import { buildPrecise } from './precise.mjs';
 
@@ -154,6 +154,7 @@ async function main() {
   const uniqueConsolidated = consolidateGroups([...uniqueApps.values()]);
   const uniqueWeixinEnabled = applyWeixinAdEnable(uniqueConsolidated.apps);
   const uniqueSmzdmAdded = injectSmzdmRules(uniqueConsolidated.apps);
+  const uniqueRemoved = removeUnwantedGroups(uniqueConsolidated.apps);
   const uniqueSub = {
     id: OUTPUT_SUBSCRIPTION.id,
     name: OUTPUT_SUBSCRIPTION.name,
@@ -184,6 +185,7 @@ async function main() {
   const mergedConsolidated = consolidateGroups([...mergedApps.values()]);
   const mergedWeixinEnabled = applyWeixinAdEnable(mergedConsolidated.apps);
   const mergedSmzdmAdded = injectSmzdmRules(mergedConsolidated.apps);
+  const mergedRemoved = removeUnwantedGroups(mergedConsolidated.apps);
   const mergedSub = {
     id: OUTPUT_SUBSCRIPTION.id + 1,
     name: 'GKD 全站动态合并全量',
@@ -198,6 +200,7 @@ async function main() {
   const preciseWeixinEnabled = applyWeixinAdEnable(preciseResult.apps);
   const preciseWeixinDedup = disableRedundantWeixinGroups(preciseResult.apps);
   const preciseSmzdmAdded = injectSmzdmRules(preciseResult.apps);
+  const preciseRemoved = removeUnwantedGroups(preciseResult.apps);
   const preciseSub = {
     id: OUTPUT_SUBSCRIPTION.id + 2,
     name: 'GKD 全站动态精准去重',
@@ -318,6 +321,8 @@ async function main() {
   lines.push('');
   lines.push('什么值得买补充规则：注入开屏广告跳过（Activity `WelComeActivity`，跳过按钮 `tv_skip`，依据 GuoXiCheng/SKIP 与 LTweaksSystem 实证）；首页贴图广告关闭规则因社区无实证快照，默认关闭、可按需开启。注入组数：精准版 ' + preciseSmzdmAdded + ' / 精选版 ' + uniqueSmzdmAdded + ' / 全量版 ' + mergedSmzdmAdded + '。');
   lines.push('');
+  lines.push('用户指定移除规则：应用商店启动后跳升级页（2 组）、通话与微信语音自动免提/扬声器（2 组）、京东支付后跳首页（1 组）共 5 类功能组已按应用 ID + 组名整组删除。删除组数：精准版 ' + preciseRemoved + ' / 精选版 ' + uniqueRemoved + ' / 全量版 ' + mergedRemoved + '。');
+  lines.push('');
   lines.push('## 七、产物说明');
   lines.push('');
   lines.push('- `dist/precise.json5`：**精准去重订阅（推荐）**，ID 990669');
@@ -372,6 +377,7 @@ async function main() {
   console.log(`微信广告适配: 精准版启用 ${preciseWeixinEnabled} 组, 精选版 ${uniqueWeixinEnabled} 组, 全量版 ${mergedWeixinEnabled} 组`);
   console.log(`微信冗余去重: 精准版默认关闭 ${preciseWeixinDedup} 组（100% 被覆盖，数据保留可手动开启）`);
   console.log(`什么值得买补充: 精准版注入 ${preciseSmzdmAdded} 组（开屏广告跳过已启用，首页贴图广告默认关闭）`);
+  console.log(`用户指定移除: 精准版 ${preciseRemoved} 组 / 精选版 ${uniqueRemoved} 组 / 全量版 ${mergedRemoved} 组（应用商店跳升级、通话免提、京东下单跳首页）`);
   console.log(`产物: ${PATHS.preciseRules}, ${PATHS.uniqueRules}, ${PATHS.merged}, ${PATHS.report}`);
 }
 

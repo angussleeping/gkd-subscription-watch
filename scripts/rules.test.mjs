@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   consolidateGroups,
+  applyDefaultDisabledGroups,
   disableRedundantWeixinGroups,
   injectSmzdmRules,
   groupBehaviorFingerprint,
@@ -401,4 +402,109 @@ test('规则清洁去掉组级 activityIds 的简写与完整名重复写法', (
   const stats = cleanApps(apps);
   assert.equal(stats.redundantActivityIds, 1);
   assert.deepEqual(apps[0].groups[0].activityIds, ['.Main', '.Other']);
+});
+
+test('小米应用商店升级相关规则默认关闭', () => {
+  const apps = [{
+    id: 'com.xiaomi.market',
+    name: '小米应用商店',
+    enable: true,
+    groups: [
+      { key: 1, name: '功能类-自动点击[查看全部升级]', enable: true, rules: [{ key: 0, matches: ['A'] }] },
+      { key: 2, name: '功能类-忽略升级', enable: true, rules: [{ key: 0, matches: ['B'] }] },
+      { key: 3, name: '全屏广告-忽略升级', enable: true, rules: [{ key: 0, matches: ['C'] }] },
+      { key: 4, name: '功能类-自动安装应用', enable: true, rules: [{ key: 0, matches: ['D'] }] },
+    ],
+  }];
+  assert.equal(applyDefaultDisabledGroups(apps), 3);
+  const byName = Object.fromEntries(apps[0].groups.map(g => [g.name, g.enable]));
+  assert.equal(byName['功能类-自动点击[查看全部升级]'], false);
+  assert.equal(byName['功能类-忽略升级'], false);
+  assert.equal(byName['全屏广告-忽略升级'], false);
+  assert.equal(byName['功能类-自动安装应用'], true);
+  // 幂等：已关闭的组不会重复计数
+  assert.equal(applyDefaultDisabledGroups(apps), 0);
+});
+
+test('默认关闭配置兼容组名序号后缀', () => {
+  const apps = [{ id: 'com.xiaomi.market', groups: [{ key: 1, name: '功能类-忽略升级 (2)', enable: true, rules: [{ key: 0, matches: ['B'] }] }] }];
+  assert.equal(applyDefaultDisabledGroups(apps), 1);
+  assert.equal(apps[0].groups[0].enable, false);
+});
+
+test('规则清洁修复单值 preKeys 的悬空引用', () => {
+  const apps = [{
+    id: 'com.example.app',
+    enable: true,
+    groups: [{ key: 1, name: '广告', rules: [
+      { key: 0, matches: ['A'] },
+      { key: 5, matches: ['B'], preKeys: 4 },
+    ] }],
+  }];
+  const stats = cleanApps(apps);
+  assert.equal(stats.danglingPreKeys, 1);
+  const rules = apps[0].groups[0].rules;
+  assert.equal(Array.isArray(rules) ? rules.length : 1, 1);
+});
+
+test('规则清洁删除带版本条件的规则', () => {
+  const apps = [{
+    id: 'com.example.app',
+    enable: true,
+    groups: [{ key: 1, name: 'VIP', rules: [
+      { key: 0, matches: ['A'] },
+      { key: 1, matches: ['B'], versionCode: { minimum: 100191030 } },
+    ] }],
+  }];
+  const stats = cleanApps(apps);
+  assert.equal(stats.versionRules, 1);
+  const rules = apps[0].groups[0].rules;
+  assert.equal(Array.isArray(rules) ? rules.length : 1, 1);
+});
+
+test('规则清洁把语义等价的选择器写法合并为一条', () => {
+  const apps = [{
+    id: 'com.example.app',
+    enable: true,
+    groups: [{ key: 1, name: '开屏广告', activityIds: '.Main', rules: [
+      { key: 0, matches: ['TextView[vid!="title"]'] },
+      { key: 1, matches: ['TextView[!(vid="title")]'] },
+    ] }],
+  }];
+  const stats = cleanApps(apps);
+  assert.equal(stats.duplicateRules, 1);
+  const rules = apps[0].groups[0].rules;
+  assert.equal(Array.isArray(rules) ? rules.length : 1, 1);
+});
+
+test('规则清洁合并选择器完全相同的重复组', () => {
+  const apps = [{
+    id: 'com.example.app',
+    enable: true,
+    groups: [
+      { key: 1, name: '全屏广告', enable: true, activityIds: '.Main', rules: [{ key: 0, matches: ['A'] }] },
+      { key: 2, name: '全屏广告-弹窗广告', enable: true, activityIds: '.Main', rules: [{ key: 0, matches: ['A'], name: '关闭' }] },
+    ],
+  }];
+  const stats = cleanApps(apps);
+  assert.equal(stats.mergedDuplicateGroups, 1);
+  assert.equal(apps[0].groups.length, 1);
+});
+
+test('规则清洁合并同元素动作不同的冲突组且保留两套动作', () => {
+  const apps = [{
+    id: 'com.example.app',
+    enable: true,
+    groups: [
+      { key: 1, name: '全屏广告', enable: true, activityIds: '.Main', rules: [{ key: 0, matches: ['A'], action: 'click' }] },
+      { key: 2, name: '全屏广告-弹窗广告', enable: true, activityIds: '.Main', rules: [
+        { key: 0, matches: ['A'], action: 'back' },
+        { key: 1, matches: ['B'], action: 'back' },
+      ] },
+    ],
+  }];
+  const stats = cleanApps(apps);
+  assert.equal(stats.mergedConflictGroups, 1);
+  const rules = apps[0].groups[0].rules;
+  assert.equal(Array.isArray(rules) ? rules.length : 1, 3);
 });

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import JSON5 from 'json5';
 import { PATHS, RELEASE_VERSION, subscriptionVersion } from './config.mjs';
 import { cleanApps } from './cleanup.mjs';
+import { applyDefaultDisabledGroups } from './lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const p = rel => path.join(ROOT, rel);
@@ -17,6 +18,7 @@ const outputs = [
 ];
 
 const version = subscriptionVersion(RELEASE_VERSION);
+const mergeRecords = {};
 for (const output of outputs) {
   const sub = JSON5.parse(fs.readFileSync(p(output.rules), 'utf8'));
   const before = {
@@ -26,6 +28,7 @@ for (const output of outputs) {
       count + (Array.isArray(group.rules) ? group.rules.length : group.rules ? 1 : 0), 0), 0),
   };
   const stats = cleanApps(sub.apps);
+  const defaultOff = applyDefaultDisabledGroups(sub.apps);
   sub.version = version;
   fs.writeFileSync(p(output.rules), JSON.stringify(sub), 'utf8');
   if (output.version) fs.writeFileSync(p(output.version), JSON.stringify({ id: sub.id, version }), 'utf8');
@@ -36,7 +39,18 @@ for (const output of outputs) {
       count + (Array.isArray(group.rules) ? group.rules.length : group.rules ? 1 : 0), 0), 0),
   };
   console.log(`${output.rules}: 规则组 ${before.groups} → ${after.groups}，规则 ${before.rules} → ${after.rules}`);
-  console.log(`  重复规则 ${stats.duplicateRules + stats.positionVariants}，悬空 preKeys ${stats.danglingPreKeys}，跨组重复链 ${stats.crossGroupDuplicates}，activityIds 冗余 ${stats.redundantActivityIds}，空组 ${stats.removedGroups}`);
+  console.log(`  重复规则 ${stats.duplicateRules + stats.positionVariants}，悬空 preKeys ${stats.danglingPreKeys}，跨组重复链 ${stats.crossGroupDuplicates}，版本条件 ${stats.versionRules + stats.versionGroups}，重复组合并 ${stats.mergedDuplicateGroups}，冲突组合并 ${stats.mergedConflictGroups}，activityIds 冗余 ${stats.redundantActivityIds}，空组 ${stats.removedGroups}，默认关闭 ${defaultOff}`);
+  mergeRecords[output.rules] = {
+    duplicate: stats.mergedDuplicateList,
+    conflict: stats.mergedConflictList,
+    versionRules: stats.sampleVersion,
+    duplicatedRules: stats.duplicateRules,
+    danglingPreKeys: stats.danglingPreKeys,
+    crossGroup: stats.crossGroupDuplicates,
+    defaultOff,
+  };
 }
 
+fs.writeFileSync(p('reports/merge-v3.1.json'), JSON.stringify(mergeRecords, null, 1), 'utf8');
 console.log(`\n已写入版本 ${RELEASE_VERSION}（订阅 version ${version}）`);
+console.log('合并清单: reports/merge-v3.1.json');

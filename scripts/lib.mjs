@@ -438,6 +438,34 @@ function canonicalGroupName(name) {
     .trim();
 }
 
+// 用户指定默认关闭的规则组：保留规则数据，仅把默认状态置为关闭，用户仍可在 GKD 内手动开启。
+// 小米应用商店的自动点击升级、忽略升级会干扰正常升级流程，按要求默认关闭。
+export const DEFAULT_DISABLED_GROUPS_BY_APP = {
+  'com.xiaomi.market': [
+    '功能类-自动点击[查看全部升级]',
+    '功能类-忽略升级',
+    '全屏广告-忽略升级',
+  ],
+};
+
+// 应用默认关闭配置，返回本次被关闭的组数（幂等：已关闭的组不会重复计数）
+export function applyDefaultDisabledGroups(apps) {
+  let changed = 0;
+  for (const app of apps) {
+    const wanted = DEFAULT_DISABLED_GROUPS_BY_APP[app.id];
+    if (!wanted || !Array.isArray(app.groups)) continue;
+    const wantedSet = new Set(wanted.map(name => canonicalGroupName(stripGroupNameSuffix(name))));
+    for (const group of app.groups) {
+      if (group.enable === false) continue;
+      if (wantedSet.has(canonicalGroupName(stripGroupNameSuffix(group.name)))) {
+        group.enable = false;
+        changed++;
+      }
+    }
+  }
+  return changed;
+}
+
 // 从各应用移除用户指定的规则组，返回本次删除的组数（幂等：删除后再次调用为 0）
 export function removeUnwantedGroups(apps) {
   let removed = 0;

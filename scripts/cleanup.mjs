@@ -4,7 +4,6 @@
 // 3. 同一场景下多条规则同时命中导致误触（同元素重复点击、同元素多个坐标连点）
 // 清洗保持保守：只合并行为等价或在数学上被完全覆盖的规则，不猜测 UI 文案。
 import {
-  groupBehaviorFingerprint,
   groupRuleList,
   mergeRuleGroups,
   normalizeGroupName,
@@ -23,11 +22,39 @@ function createStats() {
     redundantActivityIds: 0,  // activityIds 完整名与简写重复
     crossGroupDuplicates: 0,  // 跨组重复规则
     removedGroups: 0,         // 清理后为空的规则组
+    versionRules: 0,          // 带版本条件而删除的规则
+    versionGroups: 0,         // 整组仅按版本条件生效而删除的组
+    mergedDuplicateGroups: 0, // 选择器集合完全相同的重复组
+    mergedConflictGroups: 0,  // 同范围同元素但动作不同的冲突组
+    sampleVersion: [],
+    sampleMergedDuplicate: [],
+    sampleMergedConflict: [],
+    mergedDuplicateList: [],
+    mergedConflictList: [],
     sampleDuplicate: [],
     samplePosition: [],
     sampleDangling: [],
     sampleCrossGroup: [],
   };
+}
+
+// GKD 中 preKeys 允许单值或数组两种写法，统一成数组处理
+function preKeyList(rule) {
+  if (!rule || typeof rule !== 'object') return [];
+  if (rule.preKeys === undefined || rule.preKeys === null) return [];
+  return Array.isArray(rule.preKeys) ? rule.preKeys : [rule.preKeys];
+}
+
+// 选择器语义归一：压缩空白，并把 !(attr="value") 改写为等价的取反运算符，
+// 使 `vid!="title"` 与 `!(vid="title")` 这类不同写法被视为同一个选择器。
+const NEG_EQ = /!\(\s*([\w.]+)\s*=\s*("(?:[^"\\]|\\.)*")\)/g;
+const NEG_NEQ = /!\(\s*([\w.]+)\s*!=\s*("(?:[^"\\]|\\.)*")\)/g;
+function normalizeSelector(selector) {
+  return String(selector)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(NEG_EQ, '$1!=$2')
+    .replace(NEG_NEQ, '$1=$2');
 }
 
 // 规则签名：忽略 key/preKeys/名称/快照等元数据与 fastQuery 性能开关；
@@ -38,14 +65,18 @@ function createStats() {
 function ruleSig(rule, appId, { ignorePosition = true, preKeys = 'exact' } = {}) {
   if (typeof rule !== 'string' && (!rule || typeof rule !== 'object')) return ruleContentFingerprint(rule);
   const suffix = preKeys === 'exact'
-    ? (typeof rule === 'object' && Array.isArray(rule.preKeys) && rule.preKeys.length
-      ? `|pre:${[...rule.preKeys].sort((a, b) => a - b).join(',')}`
+    ? (preKeyList(rule).length
+      ? `|pre:${[...preKeyList(rule)].sort((a, b) => a - b).join(',')}`
       : '|pre:')
-    : `|pre:${typeof rule === 'object' && Array.isArray(rule.preKeys) && rule.preKeys.length ? 'has' : 'none'}`;
-  if (typeof rule === 'string') return ruleContentFingerprint(rule) + suffix;
+    : `|pre:${preKeyList(rule).length ? 'has' : 'none'}`;
+  if (typeof rule === 'string') return ruleContentFingerprint(normalizeSelector(rule)) + suffix;
   const copy = structuredClone(rule);
   delete copy.fastQuery;
   if (ignorePosition) delete copy[POSITION_FIELD];
+  for (const field of ['matches', 'anyMatches', 'excludeMatches', 'excludeAllMatches']) {
+    if (copy[field] === undefined) continue;
+    copy[field] = (Array.isArray(copy[field]) ? copy[field] : [copy[field]]).map(normalizeSelector);
+  }
   for (const field of ['activityIds', 'excludeActivityIds']) {
     if (!copy[field]) continue;
     const ids = [...new Set([].concat(copy[field]).map(id => normalizeActivityId(appId, id)))].sort();
@@ -149,6 +180,16 @@ function cleanGroupRules(appId, group, stats) {
     return ok;
   });
 
+  // 版本条件判定规则：按用户要求统一删除，避免随应用升级长期失效或误判
+  rules = rules.filter(rule => {
+    if (typeof rule !== 'object' || !rule || (!rule.versionCode && !rule.versionName)) return true;
+    stats.versionRules++;
+    if (stats.sampleVersion.length < 10) {
+      stats.sampleVersion.push(`${appId}/${group.name}: rule.${rule.key ?? '-'} versionCode=${JSON.stringify(rule.versionCode ?? '')} versionName=${JSON.stringify(rule.versionName ?? '')}`);
+    }
+    return false;
+  });
+
   // 悬空 preKeys：GKD 要求前置规则真实存在，否则此规则永远不会触发
   let changed = true;
   while (changed) {
@@ -158,20 +199,21 @@ function cleanGroupRules(appId, group, stats) {
       .map(rule => rule.key));
     const kept = [];
     for (const rule of rules) {
-      if (typeof rule !== 'object' || !rule || !Array.isArray(rule.preKeys) || !rule.preKeys.length) {
+      const pre = preKeyList(rule);
+      if (typeof rule !== 'object' || !rule || !pre.length) {
         kept.push(rule);
         continue;
       }
-      const valid = rule.preKeys.filter(key => keys.has(key));
+      const valid = pre.filter(key => keys.has(key));
       if (!valid.length) {
         stats.danglingPreKeys++;
         if (stats.sampleDangling.length < 10) {
-          stats.sampleDangling.push(`${appId}/${group.name}: preKeys [${rule.preKeys.join(',')}] 不存在`);
+          stats.sampleDangling.push(`${appId}/${group.name}: preKeys [${pre.join(',')}] 不存在`);
         }
         changed = true;
         continue;
       }
-      if (valid.length !== rule.preKeys.length) {
+      if (valid.length !== pre.length) {
         rule.preKeys = valid;
         stats.danglingPreKeys++;
         changed = true;
@@ -231,9 +273,7 @@ function cleanGroupRules(appId, group, stats) {
     // 被删规则的 key 若仍被同组其他规则引用，需要重定向到保留规则
     const referenced = new Set();
     for (const rule of rules) {
-      if (rule && typeof rule === 'object' && Array.isArray(rule.preKeys)) {
-        for (const key of rule.preKeys) referenced.add(key);
-      }
+      for (const key of preKeyList(rule)) referenced.add(key);
     }
     for (const { deleted, keeper } of duplicates) {
       if (typeof deleted !== 'object' || !deleted || typeof deleted.key !== 'number') continue;
@@ -247,8 +287,9 @@ function cleanGroupRules(appId, group, stats) {
 
     rules = rules.filter(rule => !removed.has(rule));
     for (const rule of rules) {
-      if (typeof rule !== 'object' || !rule || !Array.isArray(rule.preKeys)) continue;
-      const mapped = [...new Set(rule.preKeys.map(key => keyMap.get(key) ?? key))]
+      const pre = preKeyList(rule);
+      if (!pre.length) continue;
+      const mapped = [...new Set(pre.map(key => keyMap.get(key) ?? key))]
         .filter(key => key !== rule.key);
       if (mapped.length) rule.preKeys = mapped;
       else delete rule.preKeys;
@@ -272,8 +313,7 @@ function chainClusters(appId, group) {
   const find = x => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
   const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };
   rules.forEach((rule, index) => {
-    if (!rule || typeof rule !== 'object' || !Array.isArray(rule.preKeys)) return;
-    for (const key of rule.preKeys) {
+    for (const key of preKeyList(rule)) {
       const target = indexOfKey.get(key);
       if (target !== undefined) union(index, target);
     }
@@ -314,8 +354,7 @@ function dedupeAcrossGroups(appId, groups, stats) {
       if (a.size !== b.size || [...a].some(id => !b.has(id))) continue;
       // 链外规则引用链内 key 时不能删，否则会破坏其它点击链
       const outsideRefs = groupRuleList(group).some(rule =>
-        rule && typeof rule === 'object' && Array.isArray(rule.preKeys) &&
-        !cluster.rules.includes(rule) && rule.preKeys.some(key => cluster.keys.has(key)));
+        !cluster.rules.includes(rule) && preKeyList(rule).some(key => cluster.keys.has(key)));
       if (outsideRefs) continue;
       for (const rule of cluster.rules) toRemove.add(rule);
       stats.crossGroupDuplicates += cluster.rules.length;
@@ -334,46 +373,77 @@ function dedupeAcrossGroups(appId, groups, stats) {
   }
 }
 
-// 名称归一：去掉类别前后缀与符号，用于判断两个组是否描述同一场景
+// 选择器集合使用语义归一后的字符串，`vid!="x"` 与 `!(vid="x")` 视为同一个
+function selectorSignatureSet(group) {
+  const set = new Set();
+  for (const rule of groupRuleList(group)) for (const selector of selectorStrings(rule)) set.add(normalizeSelector(selector));
+  return set;
+}
+
+function actionOf(rule) {
+  return typeof rule === 'object' && rule ? (rule.action || 'click') : 'click';
+}
+
+// 组名归一 + 二元组 Dice 相似度：只合并命名高度相近（同一场景的不同分类叫法）的组
 function groupNameKey(name) {
   return normalizeGroupName(name).replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '');
 }
 
-function selectorSignatureSet(group) {
-  const set = new Set();
-  for (const rule of groupRuleList(group)) for (const selector of selectorStrings(rule)) set.add(selector);
-  return set;
+function diceSimilarity(a, b) {
+  if (a === b) return 1;
+  const bigrams = text => {
+    const set = new Set();
+    for (let i = 0; i < text.length - 1; i++) set.add(text.slice(i, i + 2));
+    if (!set.size) set.add(text);
+    return set;
+  };
+  const A = bigrams(a);
+  const B = bigrams(b);
+  let inter = 0;
+  for (const item of A) if (B.has(item)) inter++;
+  return (2 * inter) / (A.size + B.size);
 }
 
-function isSubset(a, b) {
-  for (const item of a) if (!b.has(item)) return false;
-  return true;
+function nameRelated(a, b) {
+  const ka = groupNameKey(a);
+  const kb = groupNameKey(b);
+  if (!ka || !kb) return false;
+  if (ka === kb || ka.includes(kb) || kb.includes(ka)) return true;
+  return diceSimilarity(ka, kb) >= 0.6;
 }
 
-// 名称高度相似、行为配置一致、界面范围兼容且规则互相覆盖的组才合并，避免误合并不同场景
-function mergeNearDuplicateGroups(appId, groups, stats) {
-  let merged = 0;
-  const mergedGroups = [];
+// 合并两组的界面范围：保留原写法，只追加另一组独有的 activityId
+function mergeActivityIds(keeper, dropped, appId) {
+  const seen = new Set([].concat(keeper.activityIds || []).map(id => normalizeActivityId(appId, id)));
+  const out = [].concat(keeper.activityIds || []);
+  for (const id of [].concat(dropped.activityIds || [])) {
+    const norm = normalizeActivityId(appId, id);
+    if (!seen.has(norm)) { seen.add(norm); out.push(id); }
+  }
+  if (out.length === 1) keeper.activityIds = out[0];
+  else if (out.length > 1) keeper.activityIds = out;
+  else delete keeper.activityIds;
+}
+
+// 同应用两个组：选择器集合完全相同（重复）或同元素动作不同（冲突）时合并为一个组。
+// 至少一组启用即合并；重复组合并要求界面范围完全一致，冲突组合允许范围有交集，合并后取并集。
+function mergeEquivalentGroups(appId, groups, stats) {
+  let duplicates = 0;
+  let conflicts = 0;
   const removed = new Set();
-  const enabled = groups.filter(group => group.enable !== false && !removed.has(group));
+  const candidates = groups;
 
-  for (let i = 0; i < enabled.length; i++) {
-    for (let j = i + 1; j < enabled.length; j++) {
-      const a = enabled[i];
-      const b = enabled[j];
+  for (let i = 0; i < candidates.length; i++) {
+    for (let j = i + 1; j < candidates.length; j++) {
+      const a = candidates[i];
+      const b = candidates[j];
       if (removed.has(a) || removed.has(b)) continue;
-      const ka = groupNameKey(a.name);
-      const kb = groupNameKey(b.name);
-      if (!ka || !kb) continue;
-      // 只认「归一后同名」（emoji/括号/符号差异）或名称包含关系，不做模糊相似匹配
-      const nameRelated = ka === kb || ka.includes(kb) || kb.includes(ka);
-      if (!nameRelated) continue;
-      if (groupBehaviorFingerprint(a) !== groupBehaviorFingerprint(b)) continue;
-
+      if (a.enable === false && b.enable === false) continue;
+      if (!nameRelated(a.name, b.name)) continue;
       const actA = activityIdSet(a, appId);
       const actB = activityIdSet(b, appId);
       const sameActivity = actA.size === actB.size && [...actA].every(id => actB.has(id));
-      if (!sameActivity && (actA.size === 0 || actB.size === 0)) continue;
+      const actOverlap = !actA.size || !actB.size || [...actA].some(id => actB.has(id));
 
       const selA = selectorSignatureSet(a);
       const selB = selectorSignatureSet(b);
@@ -381,45 +451,108 @@ function mergeNearDuplicateGroups(appId, groups, stats) {
       let inter = 0;
       for (const sel of selA) if (selB.has(sel)) inter++;
       const union = selA.size + selB.size - inter;
-      if (inter / union < 0.8) continue;
+      const jaccard = union ? inter / union : 0;
 
-      // 范围不同时，只有「小范围组的规则被大范围组完全包含」才安全（新界面不会出现新行为）
-      if (!sameActivity) {
-        const small = actA.size <= actB.size ? selA : selB;
-        const large = actA.size <= actB.size ? selB : selA;
-        if (!isSubset(small, large)) continue;
-      }
+      const actionsA = new Set(groupRuleList(a).map(actionOf));
+      const actionsB = new Set(groupRuleList(b).map(actionOf));
+      const actionDiff = [...actionsA].some(x => !actionsB.has(x)) || [...actionsB].some(x => !actionsA.has(x));
+
+      const isDuplicate = jaccard >= 0.99 && sameActivity;
+      const isConflict = !isDuplicate && inter > 0 && actionDiff && actOverlap;
+      if (!isDuplicate && !isConflict) continue;
 
       const [keeper, dropped] = groupRuleList(a).length >= groupRuleList(b).length ? [a, b] : [b, a];
+      const keepRulesBefore = groupRuleList(keeper).length;
+      const mergedRulesBefore = groupRuleList(dropped).length;
       keeper.rules = mergeRuleGroups([keeper, dropped]);
-      const acts = [...new Set([...activityIdSet(keeper, appId)])];
-      keeper.activityIds = acts.length === 1 ? acts[0] : acts;
+      mergeActivityIds(keeper, dropped, appId);
       mergeUrlField(keeper, dropped, 'snapshotUrls');
       mergeUrlField(keeper, dropped, 'exampleUrls');
+      keeper.enable = true;
+      // 合并后可能出现新的组内重复（不同组里同一元素的两种写法），再清洁一次
+      cleanGroupRules(appId, keeper, stats);
       removed.add(dropped);
-      merged++;
-      if (mergedGroups.length < 10) mergedGroups.push(`${appId}: ${dropped.name} → ${keeper.name}`);
+
+      if (isDuplicate) {
+        duplicates++;
+        const entry = { app: appId, keep: keeper.name, merged: dropped.name, keepRules: keepRulesBefore, mergedRules: mergedRulesBefore };
+        stats.mergedDuplicateList.push(entry);
+        if (stats.sampleMergedDuplicate.length < 10) stats.sampleMergedDuplicate.push(`${appId}: ${dropped.name} → ${keeper.name}`);
+      } else {
+        conflicts++;
+        const entry = { app: appId, keep: keeper.name, merged: dropped.name, keepRules: keepRulesBefore, mergedRules: mergedRulesBefore };
+        stats.mergedConflictList.push(entry);
+        if (stats.sampleMergedConflict.length < 10) stats.sampleMergedConflict.push(`${appId}: ${dropped.name} → ${keeper.name}`);
+      }
     }
   }
 
-  if (removed.size) {
-    stats.mergedGroups = (stats.mergedGroups || 0) + merged;
-    stats.sampleMergedGroups = mergedGroups;
-  }
+  stats.mergedDuplicateGroups += duplicates;
+  stats.mergedConflictGroups += conflicts;
   return groups.filter(group => !removed.has(group));
+}
+
+// 合并后可能出现同名组，追加序号保证组名唯一
+function dedupeGroupNames(groups) {
+  const seen = new Map();
+  for (const group of groups) {
+    const name = String(group.name || '');
+    const count = (seen.get(name) || 0) + 1;
+    seen.set(name, count);
+    if (count > 1) group.name = `${name} (${count})`;
+  }
+}
+
+// 合并后同一组内可能出现同名规则，GKD 要求规则名唯一，重名时追加未被占用的序号
+function dedupeRuleNames(group) {
+  const rules = groupRuleList(group);
+  const used = new Set();
+  for (const rule of rules) if (typeof rule === 'object' && rule && rule.name) used.add(rule.name);
+  const seen = new Set();
+  for (const rule of rules) {
+    if (typeof rule !== 'object' || !rule || !rule.name) continue;
+    if (!seen.has(rule.name)) { seen.add(rule.name); continue; }
+    let index = 2;
+    let candidate = `${rule.name} (${index})`;
+    while (used.has(candidate)) candidate = `${rule.name} (${++index})`;
+    rule.name = candidate;
+    used.add(candidate);
+    seen.add(candidate);
+  }
 }
 
 // 主入口：对某个产物的 apps 数组做原地清理，返回统计
 export function cleanApps(apps, options = {}) {
   const stats = createStats();
-  stats.mergedGroups = 0;
   for (const app of apps) {
+    const versionGroups = new Set();
     for (const group of app.groups) {
+      // 组级版本条件：整组只在特定版本生效，按用户要求删除
+      if (group.versionCode || group.versionName) {
+        stats.versionGroups++;
+        if (stats.sampleVersion.length < 10) {
+          stats.sampleVersion.push(`${app.id}/${group.name}: 组级条件 versionCode=${JSON.stringify(group.versionCode ?? '')} versionName=${JSON.stringify(group.versionName ?? '')}`);
+        }
+        versionGroups.add(group);
+        continue;
+      }
       dedupeActivityIds(app.id, group, stats);
       cleanGroupRules(app.id, group, stats);
     }
+    if (versionGroups.size) app.groups = app.groups.filter(group => !versionGroups.has(group));
+
+    // 先合并重复/冲突组（多轮直到没有新的可合并组），再清理跨组重复规则，最后统一处理同名与空组
+    if (options.mergeGroups !== false) {
+      for (let round = 0; round < 10; round++) {
+        const size = app.groups.length;
+        app.groups = mergeEquivalentGroups(app.id, app.groups, stats);
+        if (app.groups.length === size) break;
+      }
+    }
     if (options.crossGroup !== false) dedupeAcrossGroups(app.id, app.groups, stats);
-    if (options.mergeGroups !== false) app.groups = mergeNearDuplicateGroups(app.id, app.groups, stats);
+    dedupeGroupNames(app.groups);
+    for (const group of app.groups) dedupeRuleNames(group);
+
     // 清理后没有任何规则的组没有意义；带 desc 的说明组是上游用来展示版本信息的入口，保留
     app.groups = app.groups.filter(group => {
       const count = groupRuleList(group).length;

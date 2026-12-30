@@ -122,7 +122,7 @@ export function groupBehaviorFingerprint(group) {
   return hash(core);
 }
 
-function groupRuleList(group) {
+export function groupRuleList(group) {
   const r = group && group.rules;
   if (r === undefined || r === null) return [];
   return Array.isArray(r) ? r : [r];
@@ -183,7 +183,7 @@ function mergeDuplicateRule(target, source, keyMap) {
 }
 
 // 合并多组规则：按内容去重，冲突的 key 重新编号并修正 preKeys 等引用。
-function mergeRuleGroups(groups) {
+export function mergeRuleGroups(groups) {
   const result = [];
   const contentIndex = new Map();
   const usedKeys = new Set();

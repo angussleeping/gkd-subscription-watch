@@ -13,6 +13,7 @@ import {
   ruleContentFingerprint,
 } from './lib.mjs';
 import { buildPrecise } from './precise.mjs';
+import { cleanApps } from './cleanup.mjs';
 
 const snapshots = ['https://i.gkd.li/i/12345678'];
 
@@ -306,4 +307,98 @@ test('用户指定移除规则组兼容全角括号与末尾版本后缀', () =>
   // 全角方括号在 incallui 目标内应被归一化匹配；全角圆括号同理但属于微信目标，此处电话应用不误删
   assert.equal(removeUnwantedGroups(apps), 1);
   assert.equal(apps[0].groups.length, 1);
+});
+
+test('规则清洁合并仅 activityIds 简写与完整写法不同的重复规则', () => {
+  const apps = [{
+    id: 'com.example.app',
+    name: 'Example',
+    enable: true,
+    groups: [{
+      key: 1,
+      name: '广告',
+      activityIds: '.Main',
+      rules: [
+        { key: 0, matches: ['A'], activityIds: '.Main' },
+        { key: 1, matches: ['A'], activityIds: 'com.example.app.Main', fastQuery: true },
+      ],
+    }],
+  }];
+  const stats = cleanApps(apps);
+  assert.equal(stats.duplicateRules, 1);
+  const rules = apps[0].groups[0].rules;
+  assert.equal(Array.isArray(rules) ? rules.length : 1, 1);
+});
+
+test('规则清洁保留 preKeys 串联的多点点击链', () => {
+  const chain = {
+    id: 'com.example.app',
+    name: 'Example',
+    enable: true,
+    groups: [{
+      key: 1,
+      name: '开屏广告',
+      rules: [
+        { key: 10, matches: ['[vid="ad"]'], position: { left: 'width * 0.8', top: 'width * 0.1' } },
+        { key: 11, matches: ['[vid="ad"]'], preKeys: [10], position: { left: 'width * 0.8', top: 'width * 0.15' } },
+        { key: 12, matches: ['[vid="ad"]'], preKeys: [11], position: { left: 'width * 0.8', top: 'width * 0.2' } },
+      ],
+    }],
+  };
+  cleanApps([chain]);
+  const rules = chain.groups[0].rules;
+  assert.equal(rules.length, 3);
+  assert.deepEqual(rules.map(rule => rule.key), [10, 11, 12]);
+});
+
+test('规则清洁删除 preKeys 指向不存在规则的失效规则', () => {
+  const apps = [{
+    id: 'com.example.app',
+    name: 'Example',
+    enable: true,
+    groups: [{
+      key: 1,
+      name: '广告',
+      rules: [
+        { key: 0, matches: ['A'] },
+        { key: 1, matches: ['B'], preKeys: [99] },
+      ],
+    }],
+  }];
+  const stats = cleanApps(apps);
+  assert.equal(stats.danglingPreKeys, 1);
+  const rules = apps[0].groups[0].rules;
+  assert.equal(Array.isArray(rules) ? rules.length : 1, 1);
+});
+
+test('规则清洁删除同应用下重复的跨组点击链', () => {
+  const apps = [{
+    id: 'com.example.app',
+    name: 'Example',
+    enable: true,
+    groups: [
+      { key: 1, name: '开屏广告', enable: true, activityIds: '.Main', rules: [{ key: 0, matches: ['A'] }] },
+      { key: 2, name: '其他提示', enable: true, activityIds: '.Main', rules: [{ key: 0, matches: ['A'] }] },
+    ],
+  }];
+  const stats = cleanApps(apps);
+  assert.equal(stats.crossGroupDuplicates, 1);
+  assert.equal(apps[0].groups.length, 1);
+});
+
+test('规则清洁去掉组级 activityIds 的简写与完整名重复写法', () => {
+  const apps = [{
+    id: 'com.example.app',
+    name: 'Example',
+    enable: true,
+    groups: [{
+      key: 1,
+      name: '广告',
+      activityIds: ['.Main', 'com.example.app.Main', '.Other'],
+      rules: [{ key: 0, matches: ['A'] }],
+    }],
+  }];
+  const stats = cleanApps(apps);
+  assert.equal(stats.redundantActivityIds, 1);
+  assert.deepEqual(apps[0].groups[0].activityIds, ['.Main', '.Other']);
 });

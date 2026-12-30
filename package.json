@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/main.mjs",
+    "rebuild": "node scripts/rebuild.mjs",
     "test": "node --test scripts/rules.test.mjs",
     "check": "node scripts/check.mjs"
   },

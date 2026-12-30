@@ -46,6 +46,8 @@ https://raw.githubusercontent.com/angussleeping/gkd-subscription-watch/main/dist
 - `scripts/discover.mjs`：GitHub 全站发现、质量筛选、路径探测、自动降级
 - `scripts/main.mjs`：主流程（抓取、对比、生成产物与报告）
 - `scripts/precise.mjs`：精准去重（快照 ID + 语义名，动态评分选保留源）
+- `scripts/cleanup.mjs`：规则清洁（去重复实现、去失效规则、防同场景误触）
+- `scripts/rebuild.mjs`：离线重建（读取 `dist/` 现有产物就地清洁并升版本）
 - `scripts/lib.mjs`：指纹与解析工具
 - `scripts/config.mjs`：发现参数与输出配置
 - `data/sources.json`：动态源注册表（活跃源、降级源、发现统计）
@@ -53,6 +55,16 @@ https://raw.githubusercontent.com/angussleeping/gkd-subscription-watch/main/dist
 - `data/changed.json`：本周变化摘要（含新增/降级源）
 - `reports/`：每周检测报告（`latest.md` 为最新一期）
 - `dist/`：生成的去重订阅文件
+
+## 规则清洁
+
+每周产物生成后会对每条规则做一遍清洁，解决上游合并后常见的三类问题：
+
+1. **同一功能的多种写法重复占规则**：同一组内选择器与执行参数相同、仅 `activityIds` 用简写（`.MainActivity`）或完整名（`com.example.MainActivity`）、或仅 `fastQuery` 不同的规则合并为一条，并同步重映射 `preKeys` 引用；组级 `activityIds` 的简写与完整名并存时只保留简写。
+2. **失效规则**：`preKeys` 指向组内不存在规则的规则永远不会触发，直接删除；清理后没有任何规则的组也会移除（带 `desc` 的说明组保留）。
+3. **同场景误触**：同应用不同组存在完全相同的点击链（含单条规则）且界面范围一致时，删除后出现的重复链，避免同一弹窗被两组规则重复点击。点击链按 `preKeys` 拓扑整体识别（如开屏广告依次尝试多个坐标、关闭→选择原因→确认），不会被打散。
+
+清洁是幂等的：对已清洁的产物重复执行不会产生新的改动。
 
 ## 手动运行
 
@@ -65,6 +77,7 @@ npm ci
 npm test
 npm start
 npm run check
+npm run rebuild   # 不抓取上游，仅对 dist/ 现有产物做规则清洁并升版本
 ```
 
 ## 版本命名
@@ -87,6 +100,7 @@ GKD 订阅的 `version` 必须是整数，因此内部按 `30000000 + major × 1
 | 2026-11-23 | v2.0 |
 | 2026-11-25 | v2.1 |
 | 2026-11-27 | v2.2 |
+| 2026-12-30 | v3.0（规则清洁：去重复实现、去失效、防误触） |
 
 ## 调整发现策略
 

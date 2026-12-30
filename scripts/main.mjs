@@ -5,6 +5,7 @@ import { OUTPUT_SUBSCRIPTION, OUTPUT_VERSION, RELEASE_VERSION, REPO, PATHS, subs
 import { FINGERPRINT_VERSION, consolidateGroups, disableRedundantWeixinGroups, fetchWithFallback, injectSmzdmRules, normalizeOutputGroups, parseSubscription, removeUnwantedGroups, stats } from './lib.mjs';
 import { discoverSources } from './discover.mjs';
 import { buildPrecise } from './precise.mjs';
+import { cleanApps } from './cleanup.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const p = rel => path.join(ROOT, rel);
@@ -154,6 +155,8 @@ async function main() {
   const uniqueConsolidated = consolidateGroups([...uniqueApps.values()]);
   const uniqueWeixinEnabled = applyWeixinAdEnable(uniqueConsolidated.apps);
   const uniqueSmzdmAdded = injectSmzdmRules(uniqueConsolidated.apps);
+  // 规则清洁：去重复实现、去失效、防同场景误触（幂等）
+  const uniqueClean = cleanApps(uniqueConsolidated.apps);
   const uniqueRemoved = removeUnwantedGroups(uniqueConsolidated.apps);
   const uniqueSub = {
     id: OUTPUT_SUBSCRIPTION.id,
@@ -185,6 +188,7 @@ async function main() {
   const mergedConsolidated = consolidateGroups([...mergedApps.values()]);
   const mergedWeixinEnabled = applyWeixinAdEnable(mergedConsolidated.apps);
   const mergedSmzdmAdded = injectSmzdmRules(mergedConsolidated.apps);
+  const mergedClean = cleanApps(mergedConsolidated.apps);
   const mergedRemoved = removeUnwantedGroups(mergedConsolidated.apps);
   const mergedSub = {
     id: OUTPUT_SUBSCRIPTION.id + 1,
@@ -200,6 +204,7 @@ async function main() {
   const preciseWeixinEnabled = applyWeixinAdEnable(preciseResult.apps);
   const preciseWeixinDedup = disableRedundantWeixinGroups(preciseResult.apps);
   const preciseSmzdmAdded = injectSmzdmRules(preciseResult.apps);
+  const preciseClean = cleanApps(preciseResult.apps);
   const preciseRemoved = removeUnwantedGroups(preciseResult.apps);
   const preciseSub = {
     id: OUTPUT_SUBSCRIPTION.id + 2,
@@ -323,6 +328,18 @@ async function main() {
   lines.push('');
   lines.push('用户指定移除规则：应用商店启动后跳升级页（2 组）、通话与微信语音自动免提/扬声器（2 组）、京东支付后跳首页（1 组）共 5 类功能组已按应用 ID + 组名整组删除。删除组数：精准版 ' + preciseRemoved + ' / 精选版 ' + uniqueRemoved + ' / 全量版 ' + mergedRemoved + '。');
   lines.push('');
+  lines.push('### 规则清洁（去冗余 / 去失效 / 防误触）');
+  lines.push('');
+  lines.push('| 产物 | 重复规则 | 悬空 preKeys | 跨组重复链 | activityIds 冗余 | 空组清理 |');
+  lines.push('|---|---|---|---|---|---|');
+  const cleanRow = (name, s) =>
+    `| ${name} | ${s.duplicateRules + s.positionVariants} | ${s.danglingPreKeys} | ${s.crossGroupDuplicates} | ${s.redundantActivityIds} | ${s.removedGroups} |`;
+  lines.push(cleanRow('全站合并全量', mergedClean));
+  lines.push(cleanRow('全站去重精选', uniqueClean));
+  lines.push(cleanRow('**全站精准去重**', preciseClean));
+  lines.push('');
+  lines.push('清洁规则：① 同一组内选择器与执行参数相同、仅 `activityIds` 简写/完整写法或 `fastQuery` 不同的规则合并为一条，并重映射 `preKeys` 引用；② `preKeys` 指向组内不存在规则的规则永远不会触发，直接删除；③ 同应用不同组存在完全相同的点击链（含单条规则）且界面范围一致时，删除后出现的重复链，避免同一场景重复点击；④ 组级 `activityIds` 的简写与完整名并存时只保留简写。点击链（多点尝试、关闭→选择原因→确认）按 `preKeys` 拓扑整体识别，不会拆散。');
+  lines.push('');
   lines.push('## 七、产物说明');
   lines.push('');
   lines.push('- `dist/precise.json5`：**精准去重订阅（推荐）**，ID 990669');
@@ -378,6 +395,7 @@ async function main() {
   console.log(`微信冗余去重: 精准版默认关闭 ${preciseWeixinDedup} 组（100% 被覆盖，数据保留可手动开启）`);
   console.log(`什么值得买补充: 精准版注入 ${preciseSmzdmAdded} 组（开屏广告跳过已启用，首页贴图广告默认关闭）`);
   console.log(`用户指定移除: 精准版 ${preciseRemoved} 组 / 精选版 ${uniqueRemoved} 组 / 全量版 ${mergedRemoved} 组（应用商店跳升级、通话免提、京东下单跳首页）`);
+  console.log(`规则清洁(精准版): 重复规则 ${preciseClean.duplicateRules + preciseClean.positionVariants}, 悬空 preKeys ${preciseClean.danglingPreKeys}, 跨组重复链 ${preciseClean.crossGroupDuplicates}, activityIds 冗余 ${preciseClean.redundantActivityIds}, 空组 ${preciseClean.removedGroups}`);
   console.log(`产物: ${PATHS.preciseRules}, ${PATHS.uniqueRules}, ${PATHS.merged}, ${PATHS.report}`);
 }
 

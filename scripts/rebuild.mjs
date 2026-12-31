@@ -51,6 +51,7 @@ for (const output of outputs) {
   };
 }
 
-fs.writeFileSync(p('reports/merge-v3.1.json'), JSON.stringify(mergeRecords, null, 1), 'utf8');
+const mergeFile = `reports/merge-v${RELEASE_VERSION}.json`;
+fs.writeFileSync(p(mergeFile), JSON.stringify(mergeRecords, null, 1), 'utf8');
 console.log(`\n已写入版本 ${RELEASE_VERSION}（订阅 version ${version}）`);
-console.log('合并清单: reports/merge-v3.1.json');
+console.log(`合并清单: ${mergeFile}`);

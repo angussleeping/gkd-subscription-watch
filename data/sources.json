@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T07:47:33.198Z",
+  "generatedAt": "2026-12-31T01:27:59.371Z",
   "active": [
     {
       "key": "ganlin",
@@ -14,7 +14,7 @@
       ],
       "origin": "community",
       "core": true,
-      "stars": 965,
+      "stars": 967,
       "pushedAt": "2026-12-01T03:32:56Z",
       "repoUrl": "https://github.com/ganlinte/GKD-subscription",
       "description": "GKD 订阅规则",
@@ -26,7 +26,7 @@
       "bytes": 556510,
       "score": 98,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     },
     {
       "key": "linarm",
@@ -42,19 +42,19 @@
       ],
       "origin": "search",
       "core": true,
-      "stars": 8537,
-      "pushedAt": "2026-12-27T22:32:18Z",
+      "stars": 8592,
+      "pushedAt": "2026-12-30T16:56:08Z",
       "repoUrl": "https://github.com/Lin-arm/GKD_subscription",
       "description": "用于安卓 GKD 的第三方订阅规则 (👻Fork版)",
-      "version": 672,
+      "version": 673,
       "apps": 1026,
-      "groups": 2592,
-      "enabledGroups": 2588,
-      "ruleItems": 4105,
-      "bytes": 1325064,
+      "groups": 2595,
+      "enabledGroups": 2591,
+      "ruleItems": 4116,
+      "bytes": 1329021,
       "score": 90,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     },
     {
       "key": "aoguai",
@@ -70,7 +70,7 @@
       ],
       "origin": "community",
       "core": true,
-      "stars": 1197,
+      "stars": 1199,
       "pushedAt": "2026-11-08T09:52:21Z",
       "repoUrl": "https://github.com/aoguai/subscription",
       "description": "由 aoguai 维护的 GKD 第三方订阅规则",
@@ -82,7 +82,7 @@
       "bytes": 293957,
       "score": 88,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     },
     {
       "key": "ckylinmc",
@@ -108,7 +108,7 @@
       "bytes": 20028,
       "score": 29,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     },
     {
       "key": "gh_mrlctate_gkd_mrlc",
@@ -124,7 +124,7 @@
       ],
       "origin": "search",
       "core": false,
-      "stars": 158,
+      "stars": 157,
       "pushedAt": "2026-12-11T06:29:35Z",
       "repoUrl": "https://github.com/mrlctate/gkd-mrlc",
       "description": "GKD 第三方订阅规则",
@@ -136,7 +136,7 @@
       "bytes": 782878,
       "score": 82,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     },
     {
       "key": "gh_lin_arm_gkd_rules",
@@ -152,7 +152,7 @@
       ],
       "origin": "search",
       "core": false,
-      "stars": 107,
+      "stars": 108,
       "pushedAt": "2026-12-08T17:10:27Z",
       "repoUrl": "https://github.com/Lin-arm/gkd-Rules",
       "description": "自用的GKD订阅",
@@ -164,7 +164,7 @@
       "bytes": 147915,
       "score": 78,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     },
     {
       "key": "gh_mengnianxiaoyao_gkd_subscription",
@@ -180,7 +180,7 @@
       ],
       "origin": "search",
       "core": false,
-      "stars": 511,
+      "stars": 512,
       "pushedAt": "2026-10-30T02:14:08Z",
       "repoUrl": "https://github.com/MengNianxiaoyao/gkd-subscription",
       "description": "梦念逍遥 の GKD 订阅规则",
@@ -192,7 +192,7 @@
       "bytes": 540237,
       "score": 77,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     },
     {
       "key": "gh_oklazeno_gkd_subscription",
@@ -208,8 +208,8 @@
       ],
       "origin": "search",
       "core": false,
-      "stars": 53,
-      "pushedAt": "2026-12-01T07:09:07Z",
+      "stars": 56,
+      "pushedAt": "2026-12-31T00:47:43Z",
       "repoUrl": "https://github.com/oklazeno/gkd-subscription",
       "description": "GKD 订阅整合版（社区优秀开源规则整合）",
       "version": 1,
@@ -220,7 +220,7 @@
       "bytes": 1590529,
       "score": 77,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     },
     {
       "key": "gh_aisouler_gkd_subscription",
@@ -248,7 +248,7 @@
       "bytes": 117761,
       "score": 76,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     },
     {
       "key": "gh_dear_ded_gkd_subscription",
@@ -264,19 +264,19 @@
       ],
       "origin": "search",
       "core": false,
-      "stars": 15,
-      "pushedAt": "2026-12-24T08:40:56Z",
+      "stars": 16,
+      "pushedAt": "2026-12-30T07:08:32Z",
       "repoUrl": "https://github.com/Dear-Ded/gkd-subscription",
       "description": "清净 · GKD 精选订阅——集百家之所长：精选底座 + 每日增量 + 自有精修，每日自动合并维护，还你一个清净屏幕",
-      "version": 55,
+      "version": 56,
       "apps": 1132,
-      "groups": 5178,
-      "enabledGroups": 3080,
-      "ruleItems": 8050,
-      "bytes": 2682473,
+      "groups": 5187,
+      "enabledGroups": 3090,
+      "ruleItems": 8071,
+      "bytes": 2691979,
       "score": 72,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     },
     {
       "key": "gh_yanmuq_muqi_gkd",
@@ -304,7 +304,7 @@
       "bytes": 54396,
       "score": 66,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     },
     {
       "key": "gh_cjy0812_ling033_gkd_rules",
@@ -321,7 +321,7 @@
       "origin": "search",
       "core": false,
       "stars": 11,
-      "pushedAt": "2026-12-28T07:47:18Z",
+      "pushedAt": "2026-12-28T07:52:23Z",
       "repoUrl": "https://github.com/cjy0812/Ling033_GKD_Rules",
       "description": "自用GKD规则，偏细分与功能",
       "version": 17,
@@ -332,7 +332,7 @@
       "bytes": 30899,
       "score": 53,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     },
     {
       "key": "gh_lenoreric_gk_lemon_d",
@@ -360,7 +360,7 @@
       "bytes": 8533,
       "score": 44,
       "failCount": 0,
-      "lastSeen": "2026-12-28T07:47:33.198Z"
+      "lastSeen": "2026-12-31T01:27:59.371Z"
     }
   ],
   "inactive": [
@@ -380,50 +380,50 @@
     }
   ],
   "discovery": {
-    "searched": 228,
+    "searched": 230,
     "communitySeeds": 5,
-    "candidates": 158,
+    "candidates": 160,
     "validated": 13,
     "rejected": [
       {
         "fullName": "jiuqianyuan/GKD_subscription",
-        "reason": "537 天无更新"
+        "reason": "540 天无更新"
       },
       {
         "fullName": "JamisonLeo/GKD-subscription",
-        "reason": "1036 天无更新"
+        "reason": "1039 天无更新"
       },
       {
         "fullName": "MINIPuffer/GKD_subscription",
-        "reason": "779 天无更新"
+        "reason": "782 天无更新"
       },
       {
         "fullName": "AliusCode/GKD-subscription",
-        "reason": "294 天无更新"
+        "reason": "296 天无更新"
       },
       {
         "fullName": "timyang2005/gkd-merged-subscription",
-        "reason": "212 天无更新"
+        "reason": "215 天无更新"
       },
       {
         "fullName": "xiaowonet/local-subscription",
-        "reason": "1081 天无更新"
+        "reason": "1083 天无更新"
       },
       {
         "fullName": "q595002599/AIsouler_GKD_subscription",
-        "reason": "611 天无更新"
+        "reason": "613 天无更新"
       },
       {
         "fullName": "0123z/gkd-subscription",
-        "reason": "807 天无更新"
+        "reason": "809 天无更新"
       },
       {
         "fullName": "Adpro-Team/GKD_THS_List",
-        "reason": "183 天无更新"
+        "reason": "185 天无更新"
       },
       {
         "fullName": "lizhaohai369/fork-gkd-mrlc-ts",
-        "reason": "698 天无更新"
+        "reason": "701 天无更新"
       },
       {
         "fullName": "362115815/GKD_subscription",
@@ -467,6 +467,10 @@
       },
       {
         "fullName": "boonlove/GKD_Subscription",
+        "reason": "stars 不足 10"
+      },
+      {
+        "fullName": "dlbzm/gkd-merged-subscription",
         "reason": "stars 不足 10"
       },
       {
@@ -514,15 +518,15 @@
         "reason": "stars 不足 10"
       },
       {
-        "fullName": "dlbzm/gkd-merged-subscription",
-        "reason": "stars 不足 10"
-      },
-      {
         "fullName": "Alone-show/gkd-douyin-playlet-ad-skip",
         "reason": "stars 不足 10"
       },
       {
         "fullName": "chen-pi-2007/gkd-fanqie-fix",
+        "reason": "stars 不足 10"
+      },
+      {
+        "fullName": "youshu2008/gkd-subscription",
         "reason": "stars 不足 10"
       },
       {
@@ -554,11 +558,11 @@
         "reason": "stars 不足 10"
       },
       {
-        "fullName": "xuexuguang/gkd",
+        "fullName": "addshell/gkd",
         "reason": "stars 不足 10"
       },
       {
-        "fullName": "addshell/gkd",
+        "fullName": "xuexuguang/gkd",
         "reason": "stars 不足 10"
       },
       {
@@ -586,11 +590,11 @@
         "reason": "stars 不足 10"
       },
       {
-        "fullName": "luckyliuzhi/GKD-",
+        "fullName": "summershua/KhornE",
         "reason": "stars 不足 10"
       },
       {
-        "fullName": "summershua/KhornE",
+        "fullName": "luckyliuzhi/GKD-",
         "reason": "stars 不足 10"
       },
       {
@@ -615,10 +619,6 @@
       },
       {
         "fullName": "Sayloveyi/gkd-subscription",
-        "reason": "stars 不足 10"
-      },
-      {
-        "fullName": "jim-jay/gkd-subscription",
         "reason": "stars 不足 10"
       },
       {
